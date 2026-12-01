@@ -426,7 +426,7 @@ export function buildNodes(geo: Geometry): SchemaNode[] {
   const shanks = r.shankX.map((_, k) => ({ kind: 'polygon' as const, points: shankPolygon(geo, k) }));
   const lightR = 11;
 
-  return [
+  const nodes: SchemaNode[] = [
     // Ходовая
     { id: 'trackChain', system: 'undercarriage', label: 'Гусеница (звенья и башмаки)', shapes: [{ kind: 'path', d: trackPath(geo, geo.trackT) }], anchor: { x: (geo.tx0 + geo.tx1) / 2 + 40, y: g - 4 }, labelSide: 'bottom' },
     { id: 'trackFrame', system: 'undercarriage', label: p.bogie ? (p.brand ? 'Рама тележки, bogie' : 'Рама тележки, K-Bogie') : 'Рама тележки', shapes: [rect(geo.frame, 5)], anchor: center(geo.frame), labelSide: 'bottom' },
@@ -459,4 +459,25 @@ export function buildNodes(geo: Geometry): SchemaNode[] {
     { id: 'fuseBox', system: 'electrics', label: 'Предохранители и реле', shapes: [rect(geo.fuseBox, 3)], anchor: center(geo.fuseBox), labelSide: 'top' },
     { id: 'lights', system: 'electrics', label: 'Фары', shapes: geo.lights.map((l) => ({ kind: 'rect' as const, x: l.x - lightR, y: l.y - 8, w: lightR * 2, h: 16, rx: 4 })), anchor: { x: geo.lights[0].x, y: geo.lights[0].y }, labelSide: 'top' },
   ];
+
+  // KDPF / выпуск — только у моделей с официально подтверждённым сажевым фильтром (сейчас D375A-8)
+  if (p.kdpf && geo.exhaust.length) {
+    const shapes = geo.exhaust.map((e) => {
+      const h = Math.max(24, geo.hood.top - e.top + e.r * 0.35);
+      return { kind: 'rect' as const, x: e.x - e.r * 0.85, y: e.top - 8, w: e.r * 1.7, h: h + 8, rx: 4 };
+    });
+    const midX = geo.exhaust.reduce((s, e) => s + e.x, 0) / geo.exhaust.length;
+    const midTop = Math.min(...geo.exhaust.map((e) => e.top));
+    const kdpf: SchemaNode = {
+      id: 'kdpf',
+      system: 'engine',
+      label: 'Выпуск / KDPF',
+      shapes,
+      anchor: { x: midX, y: midTop },
+      labelSide: 'top',
+    };
+    const at = nodes.findIndex((n) => n.id === 'engine');
+    nodes.splice(at < 0 ? nodes.length : at + 1, 0, kdpf);
+  }
+  return nodes;
 }

@@ -2,7 +2,7 @@ import { useMemo, useState, type KeyboardEvent } from 'react';
 import { buildGeometry, buildNodes, VIEWBOX, type Geometry } from '../data/layout';
 import type { AnimFrame } from '../anim/stages';
 import { SYSTEMS } from '../data/systems';
-import type { BulldozerModel, NodeId, Shape, SystemId } from '../types';
+import type { BulldozerModel, DozerNodeId, Shape, SystemId } from '../types';
 import { Body, FarSide, TankBadgeOverlay } from './schema/Body';
 import { CALLOUT_H, placeCallouts, type CalloutItem } from './schema/Callouts';
 import { SchemaDefs } from './schema/Defs';
@@ -10,9 +10,9 @@ import { NodeArt } from './schema/NodeArt';
 
 interface Props {
   model: BulldozerModel;
-  selectedId: NodeId | null;
+  selectedId: DozerNodeId | null;
   activeSystem: SystemId | null;
-  onSelect: (id: NodeId) => void;
+  onSelect: (id: DozerNodeId) => void;
   /** Текущий кадр анимации работы (null — машина в покое) */
   anim?: AnimFrame | null;
 }
@@ -72,21 +72,23 @@ export function BulldozerSchema({ model, selectedId, activeSystem, onSelect, ani
   const pose = anim?.pose;
   const geo = useMemo(() => (pose ? buildGeometry(model.layout, pose) : rest), [model.layout, rest, pose?.bladeLift, pose?.ripperTip, pose?.bladePitch]);
   const nodes = useMemo(() => (geo === rest ? restNodes : buildNodes(geo)), [geo, rest, restNodes]);
-  const [hoverId, setHoverId] = useState<NodeId | null>(null);
+  const [hoverId, setHoverId] = useState<DozerNodeId | null>(null);
 
   const { width, height, groundY } = VIEWBOX;
   const d = model.layout.dims;
-  const highlight = new Set(anim?.highlight ?? []);
+  const highlight = new Set<string>(anim?.highlight ?? []);
 
   const placed = useMemo(() => {
     const items: CalloutItem[] = restNodes.map((n) => ({ key: n.id, text: n.label, ax: n.anchor.x, ay: n.anchor.y, side: n.labelSide, color: SYSTEMS[n.system].color }));
-    const ex = rest.exhaust[0];
     const passive: [string, number, number][] = [
-      ['Выхлопная труба', ex.x, ex.top + 4],
       ['Предочиститель', rest.precleaner.x, rest.precleaner.top + 4],
       ['Кабина ROPS', rest.cab.x + rest.cab.w / 2 + 20, rest.cab.top - 8],
       ['Топливный бак', rest.tank.x + rest.tank.w / 2, rest.tank.y + 30],
     ];
+    if (!restNodes.some((n) => n.id === 'kdpf')) {
+      const ex = rest.exhaust[0];
+      passive.unshift(['Выхлопная труба', ex.x, ex.top + 4]);
+    }
     passive.forEach(([text, x, y]) => items.push({ key: `p-${text}`, text, ax: x, ay: y, side: 'top', passive: true }));
     return placeCallouts(items);
   }, [restNodes, rest]);
@@ -98,7 +100,7 @@ export function BulldozerSchema({ model, selectedId, activeSystem, onSelect, ani
     return a ? { ...c, ax: a.x, ay: a.y } : c;
   });
 
-  const onKey = (e: KeyboardEvent<SVGGElement>, id: NodeId) => {
+  const onKey = (e: KeyboardEvent<SVGGElement>, id: DozerNodeId) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onSelect(id);
@@ -136,7 +138,7 @@ export function BulldozerSchema({ model, selectedId, activeSystem, onSelect, ani
             <g key={n.id} className={`${nodeClass(n)} node--art`} data-node-art={n.id} style={{ ['--c' as string]: SYSTEMS[n.system].color }} aria-hidden="true">
               <g transform={n.id === 'blade' ? bladeTf : undefined}>
                 <g className="node__art">
-                  <NodeArt id={n.id} geo={geo} anim={anim} />
+                  {n.id !== 'kdpf' ? <NodeArt id={n.id} geo={geo} anim={anim} /> : null}
                 </g>
               </g>
             </g>
@@ -148,6 +150,7 @@ export function BulldozerSchema({ model, selectedId, activeSystem, onSelect, ani
             const selected = n.id === selectedId;
             const dimmed = activeSystem !== null && activeSystem !== n.system;
             const info = model.nodes[n.id];
+            if (!info) return null;
             return (
               <g
                 key={n.id}
@@ -191,7 +194,7 @@ export function BulldozerSchema({ model, selectedId, activeSystem, onSelect, ani
         {/* Подписи-выноски (дублируют клик мышью; для клавиатуры используются сами узлы) */}
         <g className="callouts" aria-hidden="true">
           {callouts.map((c) => {
-            const node = c.passive ? undefined : nodeById.get(c.key as NodeId);
+            const node = c.passive ? undefined : nodeById.get(c.key as DozerNodeId);
             const id = node?.id;
             const dimmed = !!node && activeSystem !== null && activeSystem !== node.system;
             const cls = [

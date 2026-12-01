@@ -46,6 +46,12 @@ export type ModelId =
   /* Caterpillar, гидравлический экскаватор (отдельный тип машины — kind: 'excavator') */
   | 'CAT-374DL';
 
+/** Узлы, которые есть только у отдельных моделей бульдозеров (общие NodeId не меняются) */
+export type ExtraDozerNodeId = 'kdpf';
+
+/** Идентификатор узла на схеме бульдозера (общие плюс необязательные) */
+export type DozerNodeId = NodeId | ExtraDozerNodeId;
+
 /** Узлы, которые есть только у экскаватора (добавлены к общим NodeId; узлы бульдозеров не меняются) */
 export type ExcavatorNodeId =
   | 'boom'
@@ -63,7 +69,7 @@ export type ExcavatorNodeId =
   | 'swingBearing';
 
 /** Любой узел любой машины (бульдозер или экскаватор) */
-export type AnyNodeId = NodeId | ExcavatorNodeId;
+export type AnyNodeId = NodeId | ExtraDozerNodeId | ExcavatorNodeId;
 
 export interface SystemInfo {
   id: SystemId;
@@ -96,7 +102,7 @@ export type Shape =
   | { kind: 'path'; d: string; width?: number };
 
 export interface SchemaNode {
-  id: NodeId;
+  id: DozerNodeId;
   system: SystemId;
   label: string;
   shapes: Shape[];
@@ -180,6 +186,8 @@ export interface LayoutParams {
   dualTilt: boolean;
   /** Число выхлопных труб */
   stacks: 1 | 2;
+  /** Кликабельный узел выпуска / KDPF (только если сажевый фильтр подтверждён официальным источником модели) */
+  kdpf?: boolean;
   /* ---- Необязательные поля (модели Caterpillar; у Komatsu не заданы — поведение прежнее) ---- */
   /** Ходовая: 'elevated' — элевированная звёздочка (high-drive, треугольный обвод: 2 натяжных колеса + звёздочка сверху) */
   drive?: 'elevated';
@@ -211,7 +219,7 @@ export interface BulldozerModel {
   tagline: string;
   specs: SpecItem[];
   layout: LayoutParams;
-  nodes: Record<NodeId, NodeInfo>;
+  nodes: Record<NodeId, NodeInfo> & Partial<Record<ExtraDozerNodeId, NodeInfo>>;
 }
 
 /** Паспортные размеры экскаватора (мм) для рисунка в масштабе; источник каждого поля — в данных модели */

@@ -11,7 +11,7 @@ import { ManualViewer } from './components/ManualViewer';
 import { firstManualKind, getNodeManual, nodeDoc } from './data/repair/manualPages';
 import { getBreakdown } from './data/repair/breakdown';
 import { MODELS, MODEL_ORDER } from './data/models';
-import { isExcavator, type AnyModel, type AnyNodeId, type ModelId, type NodeId, type NodeInfo, type SystemId } from './types';
+import { isExcavator, type AnyModel, type AnyNodeId, type DozerNodeId, type ModelId, type NodeInfo, type SystemId } from './types';
 import { ExcavatorSchema } from './components/ExcavatorSchema';
 import { ExcAnimationPanel } from './components/ExcAnimationPanel';
 import { EXC_STAGE_BY_ID, excFrameAt, useExcAnimation, type ExcStageId } from './anim/excavator';
@@ -143,7 +143,7 @@ export default function App() {
         <section className="app__schema" aria-label="Схема">
           {dozer && (
             <>
-              <BulldozerSchema model={dozer} selectedId={selectedId as NodeId | null} activeSystem={activeSystem} onSelect={handleSchemaSelect} anim={frame} />
+              <BulldozerSchema model={dozer} selectedId={selectedId as DozerNodeId | null} activeSystem={activeSystem} onSelect={handleSchemaSelect} anim={frame} />
               <AnimationPanel anim={anim} frame={frame} model={dozer} onSelectNode={setSelectedId} />
             </>
           )}
